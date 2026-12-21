@@ -5,8 +5,10 @@ require 'socket'
 require 'timeout'
 require 'open3'
 require_relative 'claude-lulu-gate'
+require_relative 'claude-uu-pseudo-global'
 class ClaudeNativeInstaller
   STATE = File.join(Dir.home, '.claude-unified')
+  EXTENSION_META = File.join(Dir.home, '.claude-clash-guard', 'extension.json')
   JOB = "gui/#{Process.uid}/local.claude-unified"
   PLIST = File.join(Dir.home, 'Library/LaunchAgents/local.claude-unified.plist')
   def atomic(path, bytes, mode)
@@ -68,6 +70,23 @@ class ClaudeNativeInstaller
       raise '源码语法检查失败' unless s.success?
     end
   end
+  def syntax_js(bytes)
+    Tempfile.create(['native-syntax-','.js']) do |f|
+      f.binmode; f.write(bytes); f.flush
+      validator = <<~JS
+        ObjC.import("Foundation");
+        function run(argv) {
+          const text = $.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null);
+          new Function(ObjC.unwrap(text));
+        }
+      JS
+      _,_,s=Open3.capture3('/usr/bin/osascript','-l','JavaScript','-e',validator,f.path)
+      raise 'Clash 全局脚本语法检查失败' unless s.success?
+    end
+  end
+  def extension_meta_path
+    self.class::EXTENSION_META
+  end
   def patch(service, check)
     marker="\nif $PROGRAM_NAME == __FILE__\n"
     unless service.include?("require_relative 'claude-desktop-lulu'")
@@ -122,13 +141,16 @@ end
 unless service.include?("require_relative 'claude-health-confirmation'")
   service=service.sub("if $PROGRAM_NAME == __FILE__\n", "require_relative 'claude-health-confirmation'\n\nif $PROGRAM_NAME == __FILE__\n")
 end
+unless service.include?("require_relative 'claude-uu-pseudo-global'")
+  service=service.sub("if $PROGRAM_NAME == __FILE__\n", "require_relative 'claude-uu-pseudo-global'\n\nif $PROGRAM_NAME == __FILE__\n")
+end
     [service,check]
   end
   def install
     validate_environment
     lock=File.open(File.join(STATE,'selfcheck.lock'),File::RDWR|File::CREAT,0600)
     raise '自检或更新正在运行' unless lock.flock(File::LOCK_EX|File::LOCK_NB)
-    paths=%w[service.rb selfcheck.rb claude-lulu-gate.rb claude-lulu-readonly.rb claude-desktop-lulu.rb claude-native-intercept.rb claude-local-intercept.rb claude-failure-grace.rb claude-selfcheck-evidence.rb claude-icon-launch.rb claude-health-confirmation.rb].map { |n| File.join(STATE,n) }
+    paths=%w[service.rb selfcheck.rb claude-lulu-gate.rb claude-lulu-readonly.rb claude-desktop-lulu.rb claude-native-intercept.rb claude-local-intercept.rb claude-failure-grace.rb claude-selfcheck-evidence.rb claude-icon-launch.rb claude-health-confirmation.rb claude-uu-pseudo-global.rb].map { |n| File.join(STATE,n) }
     originals=paths.to_h do |path|
       raise '目标为符号链接' if File.symlink?(path)
       [path,File.file?(path) ? [File.binread(path),File.stat(path).mode & 0777] : nil]
@@ -137,7 +159,17 @@ end
     service,check=patch(originals[paths[0]][0].dup.force_encoding('UTF-8'),originals[paths[1]][0].dup.force_encoding('UTF-8'))
     updates={paths[0]=>[service.b,originals[paths[0]][1]],paths[1]=>[check.b,originals[paths[1]][1]]}
     paths.drop(2).each { |path| updates[path]=[File.binread(File.join(__dir__,File.basename(path))),0600] }
-    updates.each_value { |bytes,_| syntax(bytes) }
+    meta_path=extension_meta_path
+    if meta_path && File.file?(meta_path)
+      raise 'Clash 扩展元数据为符号链接' if File.symlink?(meta_path)
+      ext=JSON.parse(File.read(meta_path))
+      script_path=ext.fetch('path')
+      raise 'Clash 全局脚本路径异常' if File.symlink?(script_path) || (File.exist?(script_path) && !File.file?(script_path))
+      originals[script_path]=File.file?(script_path) ? [File.binread(script_path),File.stat(script_path).mode & 0777] : nil
+      merged=ClaudeUuPseudoGlobal.merge_extension_script(originals[script_path] ? originals[script_path][0] : ''.b, ext)
+      updates[script_path]=[merged, originals[script_path] ? originals[script_path][1] : 0644]
+    end
+    updates.each { |path,(bytes,_)| path.end_with?('.js') ? syntax_js(bytes) : syntax(bytes) }
     if updates.all? { |path,value| value==originals[path] }
       puts '原生沙箱兼容更新已安装，无需重启。'; return
     end

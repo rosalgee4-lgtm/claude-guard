@@ -29,11 +29,13 @@ git pull --ff-only origin main
 /usr/bin/ruby source/install-claude-native.rb
 ```
 
-[更新器](source/install-claude-native.rb)会检查现有服务和自检文件。文件一致时跳过重载。如果更新失败，脚本会尝试恢复原文件和原服务。看到「缺少现有统一服务或自检」时，说明需要先完成基础部署。
+[更新器](source/install-claude-native.rb)会检查现有服务和自检文件，并在检测到 `~/.claude-clash-guard/extension.json` 时同步更新 Clash Verge Rev 的全局扩展脚本 `Script.js`（保留原有 `ClaudeGuard-Local` 托管入口，并追加 UU 远程严格伪全局规则）。文件一致时跳过重载。如果更新失败，脚本会尝试恢复原文件和原服务。看到「缺少现有统一服务或自检」时，说明需要先完成基础部署。
 
 ## 从图标启动
 
-1. 打开 Clash Verge，确认 **全局模式和 TUN 已开启**，全局组选择代理节点。
+1. 打开 Clash Verge，确认 **TUN 已开启**，并选择以下任一模式：
+   - **全局模式（Global）**：在 `GLOBAL` 组选择单一代理节点（或可解析为单一节点的分组）。
+   - **严格伪全局规则模式（Rule，推荐配合网易 UU 远程使用）**：更新后重新点击当前订阅使 `Script.js` 生效，切到 **规则（Rule）** 模式，在顶部的 **`伪全局代理`** 组选择代理节点（不要选负载均衡）。该模式仅放行局域网与 UU 远程进程/域名直连，其余流量全部走代理；如果规则出现任何非白名单 `DIRECT` 项，服务会自动拒绝放行并断流。
 2. 等待菜单栏 Claude 状态显示专用代理就绪。
 3. 点击 Dock、Launchpad 或 Finder 中的 **Claude** 应用图标。保护服务会接管这次普通启动，并以专用代理参数重新打开 Claude，因此窗口可能短暂消失再出现。
 
@@ -59,7 +61,7 @@ git pull --ff-only origin main
 | --- | --- |
 | 节点超时、HTTP 或 TLS 探测失败、出口记录缺失、控制接口暂时读不到 | 关闭专用连接，保留 Claude。重新核验成功后恢复连接。 |
 | 确认 Clash Verge 已退出或 Mihomo 核心进程已消失 | 关闭专用连接并终止 Claude。 |
-| 确认 Clash 切到直连模式，或全局组实际选中 DIRECT | 关闭专用连接并终止 Claude。 |
+| 确认 Clash 切到直连模式，或当前模式对应的代理组（`GLOBAL` / `伪全局代理`）实际选中 DIRECT | 关闭专用连接并终止 Claude。 |
 
 图标启动接管会替换刚打开的普通进程。手动运行自检也可能关闭 Claude。这两个操作属于各自的流程。
 

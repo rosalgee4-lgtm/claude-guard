@@ -24,9 +24,10 @@ module ClaudeHealthConfirmation
     config=controller(path,'/configs')
     mode=config && config['mode'].to_s.downcase
     return 'clash_direct_mode' if mode=='direct'
-    return unless mode=='global'
+    return unless %w[global rule].include?(mode)
     proxies=controller(path,'/proxies')
-    return 'clash_global_direct' if global_direct?(proxies && proxies['proxies'])
+    root_group=mode=='global' ? 'GLOBAL' : (defined?(ClaudeUuPseudoGlobal) ? ClaudeUuPseudoGlobal::PSEUDO_GLOBAL_GROUP : '伪全局代理')
+    return 'clash_global_direct' if global_direct?(proxies && proxies['proxies'], root_group)
     nil
   rescue StandardError
     nil
@@ -38,9 +39,9 @@ module ClaudeHealthConfirmation
     Open3.capture3(*args,name).last.exitstatus
   end
 
-  def global_direct?(proxies)
+  def global_direct?(proxies, root='GLOBAL')
     return false unless proxies.is_a?(Hash)
-    name='GLOBAL'
+    name=root
     seen={}
     until seen[name]
       seen[name]=true
