@@ -17,6 +17,7 @@ module ClaudeUuPseudoGlobal
     ['processpathregex', '(?i)(UURemote|GameViewer|UU远程)\\.app'],
     ['domainsuffix', 'uuyc.163.com'],
     ['domainsuffix', 'uu.163.com'],
+    ['domainsuffix', 'nrd.nie.163.com'],
     ['domainsuffix', 'gameviewer.cn'],
     ['domainkeyword', 'gameviewer'],
     ['domainkeyword', 'uuyc']
@@ -45,13 +46,14 @@ module ClaudeUuPseudoGlobal
         const ruleFilters = [
           "DOMAIN-SUFFIX,uuyc.163.com,real-ip",
           "DOMAIN-SUFFIX,uu.163.com,real-ip",
+          "DOMAIN-SUFFIX,nrd.nie.163.com,real-ip",
           "DOMAIN-SUFFIX,gameviewer.cn,real-ip",
         ].filter(function (r) {
           return config.dns["fake-ip-filter"].indexOf(r) === -1;
         });
         config.dns["fake-ip-filter"] = ruleFilters.concat(config.dns["fake-ip-filter"]);
       } else if (filterMode !== "whitelist") {
-        const uuDomains = ["+.uuyc.163.com", "+.uu.163.com", "+.gameviewer.cn"];
+        const uuDomains = ["+.uuyc.163.com", "+.uu.163.com", "+.nrd.nie.163.com", "+.gameviewer.cn"];
         for (let i = 0; i < uuDomains.length; i++) {
           if (config.dns["fake-ip-filter"].indexOf(uuDomains[i]) === -1) {
             config.dns["fake-ip-filter"].push(uuDomains[i]);
@@ -122,6 +124,7 @@ module ClaudeUuPseudoGlobal
       "PROCESS-PATH-REGEX,(?i)(UURemote|GameViewer|UU远程)\\.app,DIRECT",
       "DOMAIN-SUFFIX,uuyc.163.com,DIRECT",
       "DOMAIN-SUFFIX,uu.163.com,DIRECT",
+      "DOMAIN-SUFFIX,nrd.nie.163.com,DIRECT",
       "DOMAIN-SUFFIX,gameviewer.cn,DIRECT",
       "DOMAIN-KEYWORD,gameviewer,DIRECT",
       "DOMAIN-KEYWORD,uuyc,DIRECT",
